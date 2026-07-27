@@ -1,7 +1,13 @@
 // Central pricing rules so amounts are computed consistently, never hard-coded
 // in controllers. Tune these tariffs in one place.
 export const TARIFFS = {
-  ONE_WAY: { base: 80, perKm: 10 }, // e.g. 7km => 80 + 70 = 150
+  ONE_WAY: {
+    base: 60,
+    perKm: 12,
+    perMinute: 1.0,
+    taxesFees: 5,
+    defaultSurge: 1.0,
+  },
   HOURLY: { perHour: 120 },
   OUTSTATION: {
     ROUND_TRIP: 1200,
@@ -9,9 +15,11 @@ export const TARIFFS = {
   },
 };
 
-export function priceOneWay(distanceKm = 0) {
-  const { base, perKm } = TARIFFS.ONE_WAY;
-  return Math.round(base + perKm * distanceKm);
+export function priceOneWay(distanceKm = 0, durationMin = 0, surgeMultiplier = 1.0) {
+  const { base, perKm, perMinute, taxesFees } = TARIFFS.ONE_WAY;
+  const time = durationMin || Math.round(distanceKm * 2.5); // Fallback: 2.5 min/km if duration not available
+  const fare = base + (distanceKm * perKm) + (time * perMinute) + (taxesFees * surgeMultiplier);
+  return Math.round(fare);
 }
 
 export function priceHourly(hours = 0) {

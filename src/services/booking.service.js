@@ -6,19 +6,38 @@ import {
   priceOutstation,
   distanceKmBetween,
 } from './pricing.service.js';
+import { getRoute } from './geocode.service.js';
 import { isGatewayConfigured, createOrder, gatewayKeyId, verifySignature } from './payment.service.js';
 
 const bookingInclude = { driver: true };
 
 /** ONE_WAY: pickup + destination, auto-assign nearest driver. */
 export async function createOneWayBooking(userId, data) {
-  const distanceKm =
-    data.distanceKm ??
-    distanceKmBetween(
+  let distanceKm = data.distanceKm;
+  let durationMin = data.etaMinutes;
+
+  if (distanceKm === undefined || durationMin === undefined) {
+    const route = await getRoute(
       { lat: data.pickupLat, lng: data.pickupLng },
       { lat: data.destinationLat, lng: data.destinationLng }
-    ) ??
-    0;
+    );
+    if (route) {
+      if (distanceKm === undefined) distanceKm = route.distanceKm;
+      if (durationMin === undefined) durationMin = route.durationMin;
+    }
+  }
+
+  if (distanceKm === undefined) {
+    distanceKm =
+      distanceKmBetween(
+        { lat: data.pickupLat, lng: data.pickupLng },
+        { lat: data.destinationLat, lng: data.destinationLng }
+      ) ?? 0;
+  }
+
+  if (durationMin === undefined) {
+    durationMin = Math.round(distanceKm * 2.5); // Fallback: 2.5 mins per km
+  }
 
   // Bookings start unassigned (REQUESTED); a driver accepts them.
   return prisma.booking.create({
@@ -36,8 +55,8 @@ export async function createOneWayBooking(userId, data) {
       destinationLng: data.destinationLng,
       scheduledAt: data.scheduledAt ?? null,
       distanceKm,
-      etaMinutes: data.etaMinutes ?? 2,
-      amount: priceOneWay(distanceKm),
+      etaMinutes: durationMin,
+      amount: priceOneWay(distanceKm, durationMin, data.surgeMultiplier ?? 1.0),
     },
     include: bookingInclude,
   });
