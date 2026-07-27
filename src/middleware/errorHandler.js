@@ -13,6 +13,7 @@ export function errorHandler(err, req, res, next) {
     console.error('[error]', err);
   }
 
+
   res.status(statusCode).json({
     success: false,
     error: {
